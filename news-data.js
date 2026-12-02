@@ -6,6 +6,15 @@
 
 const NEWS_ARTICLES = [
   {
+    id: 44,
+    date: "2026-12-02",
+    tag: "Announcement",
+    thumbnail: "https://img.itch.zone/aW1nLzE3OTY2OTgwLnBuZw==/315x250%23c/%2FX%2F3mk.png",
+    title: "Support us on Ko-Fi!",
+    summary: "Support us on Ko-Fi to play exclusive beta builds of our games!",
+    content: "<div>If you support us on Ko-Fi, you can get access to exclusive beta builds of our games like The Janitor Room, which is what are 2D horror game was going to be before we repurposed it into The Den of Enigma.</div><div><br></div><div><a href=\"https://ko-fi.com/steelfishstudios\">Support us on Ko-FI</a></div><div><br></div><div><iframe width=\"560\" height=\"315\" src=\"https://www.youtube.com/embed/TZtjftpNm2g\" title=\"Video Player\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture\" allowfullscreen=\"\" loading=\"lazy\"></iframe></div>",
+  },
+  {
     id: 43,
     date: "2026-11-15",
     tag: "Dev Update",
