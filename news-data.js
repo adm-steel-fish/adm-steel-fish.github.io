@@ -6,6 +6,15 @@
 
 const NEWS_ARTICLES = [
   {
+    id: 45,
+    date: "2026-12-11",
+    tag: "Release",
+    thumbnail: "https://img.itch.zone/aW1nLzMzNTgwMzMzLnBuZw==/315x250%23c/n4k%2F7S.png",
+    title: "Play Headframe on Itch.io",
+    summary: "Explore an abandoned mineshaft in this Quake-style Boomer Shooter",
+    content: "<a href=\"https://steelfishstudios.itch.io/headframe\">Play Headframe here!</a><div><br></div><div><iframe width=\"560\" height=\"315\" src=\"https://www.youtube.com/embed/57_IouN9tT4\" title=\"Video Player\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture\" allowfullscreen=\"\" loading=\"lazy\"></iframe></div>",
+  },
+  {
     id: 44,
     date: "2026-12-02",
     tag: "Announcement",
