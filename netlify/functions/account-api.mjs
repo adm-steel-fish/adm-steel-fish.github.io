@@ -60,6 +60,11 @@
 //   GET  /api/account/leaderboard[?limit=20]      → { scores: [{ rank, name, score, mine }], me: { rank, name, score } | null }
 //   POST /api/account/leaderboard { name, score } → { name, score, improved }  (keeps the account's best score)
 //   POST /api/account/unlink      { provider }    → { account }  (only while another login stays linked)
+// Progress, one list per game in PROGRESS_GAMES (?game=<id>), so one of our
+// games can unlock things for having played another (Crispy's Stargrazer
+// letter design needs Jelly Fight! fight 1-3). Only ever grows.
+//   GET  /api/account/progress?game=…             → { fights: [103, …] }
+//   POST /api/account/progress?game=… { fights }  → { fights }  (adds to what is stored)
 // Pages the player's browser visits:
 //   GET  /api/account/{google|discord}?login=…    → redirect to Google or Discord
 //   GET  /api/account/{google|discord}/callback   → confirmation page (game) or redirect (website)
@@ -75,8 +80,8 @@ import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypt
 import { initializeApp } from "firebase/app";
 import { getAuth, signInWithEmailAndPassword } from "firebase/auth";
 import {
-  collection, deleteDoc, deleteField, doc, getCountFromServer, getDoc, getDocs, getFirestore,
-  limit, orderBy, query, runTransaction, setDoc, updateDoc, where,
+  arrayUnion, collection, deleteDoc, deleteField, doc, FieldPath, getCountFromServer, getDoc, getDocs,
+  getFirestore, limit, orderBy, query, runTransaction, setDoc, updateDoc, where,
 } from "firebase/firestore";
 import { supporterStatus } from "../lib/supporter.mjs";
 import { findBlockedWord } from "../lib/mail-word-filter.mjs";
@@ -109,6 +114,12 @@ const LEADERBOARD_GAMES = {
   "jelly-fight": { maxScore: 9_999_999 },
 };
 const BOARD_NAME_MAX = 12;
+// Games that report progress, kept on the account document as
+// progress.<game>: the fights beaten, as stage * 100 + fight (1-3 is 103).
+const PROGRESS_GAMES = {
+  "jelly-fight": { minFight: 101, maxFight: 9999 },
+};
+const MAX_PROGRESS_ITEMS = 500;
 // What the login pages call the game that asked for the login.
 const GAME_NAMES = { "jelly-fight": "Jelly Fight!" };
 const DEFAULT_GAME_NAME = "Crispy the Cat";
@@ -901,6 +912,43 @@ async function postLeaderboard(req, account) {
   return json(result);
 }
 
+// ---- Progress ----
+
+function progressGame(req) {
+  const game = new URL(req.url).searchParams.get("game") || "";
+  if (!Object.hasOwn(PROGRESS_GAMES, game)) throw httpError("Unknown game.", 400);
+  return game;
+}
+
+function storedFights(data, game) {
+  const list = data?.progress?.[game];
+  return Array.isArray(list) ? list.filter(Number.isInteger).sort((a, b) => a - b) : [];
+}
+
+async function getProgress(req, account) {
+  return json({ fights: storedFights(account.data, progressGame(req)) });
+}
+
+// The game sends every fight it has beaten, so a lost request is made up by
+// the next one. Fights are only ever added: nothing a game sends can take an
+// unlock away.
+async function postProgress(req, account) {
+  const game = progressGame(req);
+  const { minFight, maxFight } = PROGRESS_GAMES[game];
+  const body = await readBody(req);
+  if (!Array.isArray(body.fights)) return json({ error: "No fights sent." }, 400);
+  const sent = [...new Set(body.fights)]
+    .filter((f) => Number.isInteger(f) && f >= minFight && f <= maxFight);
+
+  const known = storedFights(account.data, game);
+  const fresh = sent.filter((f) => !known.includes(f));
+  if (!fresh.length) return json({ fights: known });
+  if (known.length + fresh.length > MAX_PROGRESS_ITEMS) return json({ error: "Too many fights." }, 400);
+
+  await updateDoc(account.ref, new FieldPath("progress", game), arrayUnion(...fresh));
+  return json({ fights: [...known, ...fresh].sort((a, b) => a - b) });
+}
+
 async function logout(account) {
   await deleteDoc(account.sessionRef);
   return json({ ok: true }, 200, account.viaCookie ? CLEAR_SESSION : []);
@@ -944,6 +992,8 @@ export default async (req) => {
       "GET leaderboard": (account) => getLeaderboard(req, account),
       "POST leaderboard": (account) => postLeaderboard(req, account),
       "POST unlink": (account) => unlink(req, account),
+      "GET progress": (account) => getProgress(req, account),
+      "POST progress": (account) => postProgress(req, account),
     };
     if (!routes[route]) return json({ error: "Not found." }, 404);
     const account = await authenticate(req);
