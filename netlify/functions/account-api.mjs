@@ -57,8 +57,12 @@
 //   POST /api/account/logout                      → { ok: true }
 // Leaderboards, one per game in LEADERBOARD_GAMES (?game=<id>). Both need a
 // login: only account holders can publish a score or see the board.
-//   GET  /api/account/leaderboard[?limit=20]      → { scores: [{ rank, name, score, mine }], me: { rank, name, score } | null }
-//   POST /api/account/leaderboard { name, score } → { name, score, improved }  (keeps the account's best score)
+//   GET  /api/account/leaderboard[?limit=20]      → { scores: [{ rank, name, score, mine, details? }], me: { rank, name, score, details? } | null }
+//   POST /api/account/leaderboard { name, score, details? } → { name, score, improved }  (keeps the account's best score)
+//                                                   details: small whole numbers shown next to the score, only for
+//                                                   games listing them (Adventures of Helio: raw_score, time_played).
+//                                                   They're kept with the best score.
+//   POST /api/account/leaderboard/delete          → { deleted }  (takes the account's own entry off the board)
 //   POST /api/account/unlink      { provider }    → { account }  (only while another login stays linked)
 // Progress, one list per game in PROGRESS_GAMES (?game=<id>), so one of our
 // games can unlock things for having played another (Crispy's Stargrazer
@@ -110,8 +114,17 @@ const LEADERBOARDS = "leaderboards";     // leaderboards/<game>/scores/<account 
 
 // Games with a leaderboard. maxScore turns away scores no run could reach;
 // the game itself reports its score, so this is the only check there is.
+// details lists the extra numbers a game may store with a score, and their highest value.
+// Adventures of Helio ranks by a hidden final score (raw score + raw score / seconds played,
+// times 100) and shows the raw score and the time played. Its Jampack build keeps a board of its own.
+const AOH_BOARD = {
+  maxScore: 2_000_000_000,
+  details: { raw_score: 20_000_000, time_played: 100 * 3600 * 100 },
+};
 const LEADERBOARD_GAMES = {
   "jelly-fight": { maxScore: 9_999_999 },
+  "adventures-of-helio": AOH_BOARD,
+  "adventures-of-helio-jampack": AOH_BOARD,
 };
 const BOARD_NAME_MAX = 12;
 // Games that report progress, kept on the account document as
@@ -121,7 +134,11 @@ const PROGRESS_GAMES = {
 };
 const MAX_PROGRESS_ITEMS = 500;
 // What the login pages call the game that asked for the login.
-const GAME_NAMES = { "jelly-fight": "Jelly Fight!" };
+const GAME_NAMES = {
+  "jelly-fight": "Jelly Fight!",
+  "adventures-of-helio": "Adventures of Helio",
+  "adventures-of-helio-jampack": "Adventures of Helio",
+};
 const DEFAULT_GAME_NAME = "Crispy the Cat";
 
 const PROVIDERS = ["google", "discord"];
@@ -863,24 +880,51 @@ async function boardRank(game, score) {
   }
 }
 
+// The details a game stores with a score: only the keys it lists, whole numbers from 0 to their maximum.
+function cleanDetails(game, value) {
+  const allowed = LEADERBOARD_GAMES[game].details;
+  if (!allowed) return null;
+  const out = {};
+  if (value && typeof value === "object") {
+    for (const [k, max] of Object.entries(allowed)) {
+      const v = value[k];
+      if (Number.isInteger(v) && v >= 0 && v <= max) out[k] = v;
+    }
+  }
+  return out;
+}
+
+// Only games that list details get them back, so Jelly Fight!'s answers stay as they were.
+function withDetails(game, entry, snap) {
+  if (LEADERBOARD_GAMES[game].details) entry.details = snap.get("details") || {};
+  return entry;
+}
+
 async function getLeaderboard(req, account) {
   const game = leaderboardGame(req);
   const asked = Math.floor(Number(new URL(req.url).searchParams.get("limit"))) || 20;
   const top = await getDocs(query(boardScores(game), orderBy("score", "desc"), limit(Math.min(Math.max(asked, 1), 100))));
-  const scores = top.docs.map((d, i) => ({
+  const scores = top.docs.map((d, i) => withDetails(game, {
     rank: i + 1, name: d.get("name"), score: d.get("score"), mine: d.id === account.id,
-  }));
+  }, d));
 
   let me = scores.find((s) => s.mine) || null;
   if (me) {
-    me = { rank: me.rank, name: me.name, score: me.score };
+    me = { rank: me.rank, name: me.name, score: me.score, ...(me.details ? { details: me.details } : {}) };
   } else {
     const own = await getDoc(doc(boardScores(game), account.id));
     if (own.exists()) {
-      me = { rank: await boardRank(game, own.get("score")), name: own.get("name"), score: own.get("score") };
+      me = withDetails(game, { rank: await boardRank(game, own.get("score")), name: own.get("name"), score: own.get("score") }, own);
     }
   }
   return json({ scores, me });
+}
+
+async function deleteLeaderboardEntry(req, account) {
+  const ref = doc(boardScores(leaderboardGame(req)), account.id);
+  const snap = await getDoc(ref);
+  if (snap.exists()) await deleteDoc(ref);
+  return json({ deleted: snap.exists() });
 }
 
 // One entry per account, holding its best score. A lower score changes
@@ -900,13 +944,16 @@ async function postLeaderboard(req, account) {
     if (!name || findBlockedWord(name)) name = "player";
   }
 
+  const details = cleanDetails(game, body.details);
   const ref = doc(boardScores(game), account.id);
   const result = await runTransaction(db, async (tx) => {
     const snap = await tx.get(ref);
     const previous = snap.exists() ? snap.get("score") : 0;
     const improved = score > previous;
     const best = Math.max(score, previous);
-    tx.set(ref, { name, score: best, updatedMs: Date.now() });
+    const entry = { name, score: best, updatedMs: Date.now() };
+    if (details) entry.details = improved ? details : (snap.exists() ? snap.get("details") || {} : details);
+    tx.set(ref, entry);
     return { name, score: best, improved };
   });
   return json(result);
@@ -991,6 +1038,7 @@ export default async (req) => {
       "POST logout": (account) => logout(account),
       "GET leaderboard": (account) => getLeaderboard(req, account),
       "POST leaderboard": (account) => postLeaderboard(req, account),
+      "POST leaderboard/delete": (account) => deleteLeaderboardEntry(req, account),
       "POST unlink": (account) => unlink(req, account),
       "GET progress": (account) => getProgress(req, account),
       "POST progress": (account) => postProgress(req, account),
