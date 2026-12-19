@@ -79,8 +79,66 @@
     });
   }
 
+  // ---- Newsletter ----
+  // Accounts with a Google login use that address. Discord doesn't tell us
+  // one, so those accounts type it in and confirm it by email.
+
+  var newsletter = null;
+
+  function renderNewsletter(state) {
+    newsletter = state;
+    $('newsletter-loading').hidden = true;
+    $('newsletter-settings').hidden = false;
+    $('newsletter-email-form').hidden = true;
+    var box = $('newsletter-checkbox');
+    box.disabled = false;
+    box.checked = state.subscribed || !!state.pending_email;
+    $('newsletter-note').textContent = state.subscribed ? 'Sent to ' + state.email + '.'
+      : state.pending_email ? 'Almost done! Open the link we sent to ' + state.pending_email + ' to confirm. To use another address, untick the box and tick it again.'
+      : state.login_email ? 'We\'ll send it to ' + state.login_email + '.'
+      : '';
+  }
+
+  function loadNewsletter() {
+    api('GET', 'newsletter').then(renderNewsletter).catch(function () {
+      $('newsletter-loading').textContent = 'We couldn\'t load your newsletter setting. Please reload the page.';
+    });
+  }
+
+  function saveNewsletter(body) {
+    var box = $('newsletter-checkbox');
+    var send = $('newsletter-email-form').querySelector('button');
+    box.disabled = send.disabled = true;
+    api('POST', 'newsletter', body).then(function (state) {
+      showMessage('');
+      renderNewsletter(state);
+    }).catch(function (err) {
+      showMessage(err.message, true);
+      // Keep the email form open so they can fix a typo; otherwise undo the tick.
+      if (!body.email) renderNewsletter(newsletter);
+      box.disabled = false;
+    }).then(function () { send.disabled = false; });
+  }
+
+  $('newsletter-checkbox').addEventListener('change', function () {
+    var signedUp = newsletter.subscribed || newsletter.pending_email;
+    if (!this.checked && !signedUp) {
+      $('newsletter-email-form').hidden = true; // ticked it, then changed their mind
+    } else if (this.checked && !newsletter.login_email) {
+      $('newsletter-email-form').hidden = false;
+      $('newsletter-email').focus();
+    } else {
+      saveNewsletter({ subscribed: this.checked });
+    }
+  });
+
+  $('newsletter-email-form').addEventListener('submit', function (event) {
+    event.preventDefault();
+    saveNewsletter({ subscribed: true, email: $('newsletter-email').value });
+  });
+
   function load() {
-    api('GET', 'me').then(function (data) { render(data.account); }).catch(function (err) {
+    api('GET', 'me').then(function (data) { render(data.account); loadNewsletter(); }).catch(function (err) {
       render(null);
       if (err.status !== 401) showMessage(err.message, true);
     });
@@ -94,6 +152,7 @@
       api('POST', 'unlink', { provider: provider }).then(function (data) {
         showMessage(NAMES[provider] + ' is no longer linked.');
         render(data.account);
+        loadNewsletter();
       }).catch(function (err) { showMessage(err.message, true); btn.disabled = false; });
     });
   });

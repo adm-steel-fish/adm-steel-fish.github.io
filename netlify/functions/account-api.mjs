@@ -69,6 +69,10 @@
 // letter design needs Jelly Fight! fight 1-3). Only ever grows.
 //   GET  /api/account/progress?game=…             → { fights: [103, …] }
 //   POST /api/account/progress?game=… { fights }  → { fights }  (adds to what is stored)
+// Newsletter (see netlify/lib/newsletter.mjs):
+//   GET  /api/account/newsletter                  → { subscribed, email, pending_email, login_email }
+//   POST /api/account/newsletter  { subscribed, email? } → same  (email is needed without a Google login,
+//                                                   and has to be confirmed from its inbox)
 // Pages the player's browser visits:
 //   GET  /api/account/{google|discord}?login=…    → redirect to Google or Discord
 //   GET  /api/account/{google|discord}/callback   → confirmation page (game) or redirect (website)
@@ -89,6 +93,7 @@ import {
 } from "firebase/firestore";
 import { supporterStatus } from "../lib/supporter.mjs";
 import { findBlockedWord } from "../lib/mail-word-filter.mjs";
+import { accountNewsletter, missingConfig, setAccountNewsletter } from "../lib/newsletter.mjs";
 
 // Same public web config as news-article.js.
 const firebaseConfig = {
@@ -996,6 +1001,19 @@ async function postProgress(req, account) {
   return json({ fights: [...known, ...fresh].sort((a, b) => a - b) });
 }
 
+// ---- Newsletter ----
+
+async function postNewsletter(req, account, ip) {
+  const body = await readBody(req);
+  if (typeof body.subscribed !== "boolean") return json({ error: "Nothing to change." }, 400);
+  const missing = missingConfig();
+  if (body.subscribed && missing.length) {
+    console.error(`Newsletter isn't configured (missing ${missing.join(", ")}).`);
+    return json({ error: "The newsletter isn't open yet. Please check back soon." }, 503);
+  }
+  return json(await setAccountNewsletter(db, account, body, ip));
+}
+
 async function logout(account) {
   await deleteDoc(account.sessionRef);
   return json({ ok: true }, 200, account.viaCookie ? CLEAR_SESSION : []);
@@ -1003,7 +1021,7 @@ async function logout(account) {
 
 // ---- Routing ----
 
-export default async (req) => {
+export default async (req, context) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
 
   const missing = ["DISCORD_CLIENT_ID", "DISCORD_CLIENT_SECRET", "MAIL_SERVER_EMAIL", "MAIL_SERVER_PASSWORD"]
@@ -1042,6 +1060,8 @@ export default async (req) => {
       "POST unlink": (account) => unlink(req, account),
       "GET progress": (account) => getProgress(req, account),
       "POST progress": (account) => postProgress(req, account),
+      "GET newsletter": async (account) => json(await accountNewsletter(db, account)),
+      "POST newsletter": (account) => postNewsletter(req, account, context?.ip),
     };
     if (!routes[route]) return json({ error: "Not found." }, 404);
     const account = await authenticate(req);
@@ -1052,7 +1072,7 @@ export default async (req) => {
     }
     return await routes[route](account);
   } catch (err) {
-    if (err.status && err.status < 500) return json({ error: err.message }, err.status);
+    if (err.status && (err.status < 500 || err.status === 503)) return json({ error: err.message }, err.status);
     console.error(err);
     return json({ error: "Something went wrong. Please try again." }, 500);
   }

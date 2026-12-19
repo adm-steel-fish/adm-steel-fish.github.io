@@ -62,6 +62,23 @@
           </li>
         </ul>
 
+        <h2>Newsletter</h2>
+        <p id="newsletter-loading" class="account-note">Loading…</p>
+        <div id="newsletter-settings" hidden>
+          <label class="newsletter-check">
+            <input type="checkbox" id="newsletter-checkbox">
+            <span>Email me about new games and articles from Steel Fish Studios</span>
+          </label>
+          <p id="newsletter-note" class="account-note" role="status"></p>
+          <form id="newsletter-email-form" class="newsletter-form" hidden>
+            <label for="newsletter-email">Email address</label>
+            <div class="newsletter-row">
+              <input id="newsletter-email" type="email" autocomplete="email" maxlength="254" required>
+              <button type="submit" class="newsletter-btn">Send confirmation</button>
+            </div>
+          </form>
+        </div>
+
         <p><button type="button" id="account-logout" class="login-btn login-unlink">Log out</button></p>
       </div>
     </section>

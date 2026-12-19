@@ -12,15 +12,16 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // Player mail and accounts are only touched by netlify/functions/mail-api.mjs
-    // and account-api.mjs, which sign in as the mail server's Firebase Auth
+    // Player mail, accounts and the newsletter are only touched by the functions
+    // in netlify/functions, which sign in as the mail server's Firebase Auth
     // user. Nobody else, players included, gets any access; the functions
     // check players themselves.
     match /{collection}/{docId} {
       allow read, write: if collection in ['mail_players', 'mail_friend_codes', 'mail_letters',
                                            'mail_reports', 'mail_register_ips',
                                            'accounts', 'account_identities', 'account_logins', 'account_sessions',
-                                           'account_saves']
+                                           'account_saves',
+                                           'newsletter_subscribers', 'newsletter_ips', 'newsletter_state']
                          && request.auth != null
                          && request.auth.uid == 'Q6xv78gLDQgECahgg6BZtrCVl202';
     }
