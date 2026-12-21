@@ -20,7 +20,7 @@ service cloud.firestore {
       allow read, write: if collection in ['mail_players', 'mail_friend_codes', 'mail_letters',
                                            'mail_reports', 'mail_register_ips',
                                            'accounts', 'account_identities', 'account_logins', 'account_sessions',
-                                           'account_saves',
+                                           'account_saves', 'online_rooms', 'online_ips',
                                            'newsletter_subscribers', 'newsletter_ips', 'newsletter_state']
                          && request.auth != null
                          && request.auth.uid == 'Q6xv78gLDQgECahgg6BZtrCVl202';
