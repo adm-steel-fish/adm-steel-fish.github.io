@@ -6,8 +6,8 @@
 // the other runs finish a newsletter that didn't all fit in one run, or ran
 // into the email service's daily limit (100 emails a day on Resend's free plan).
 //
-// The very first run only notes what's already on the site, so the back
-// catalogue isn't emailed out. Editing an old article or updating a game
+// The very first run only notes what was on the site when the newsletter
+// opened, so the back catalogue isn't emailed out. Editing an old article or updating a game
 // doesn't send anything; only new ones do.
 //
 // New games are found from their cards in games.html, and articles from
@@ -23,6 +23,7 @@ import {
   CONFIRM_TTL_MS, missingConfig, newsletterEmail, openDb, sendEmails, SITE, STATE, SUBSCRIBERS,
 } from "../lib/newsletter.mjs";
 
+const LAST_OLD_ARTICLE = 45; // the newest article when the newsletter opened
 const SEND_HOUR = 17;  // UTC: 1 pm in Florida in summer, noon in winter
 const BATCH = 20;      // small, so the last of a daily limit still gets used
 const RUN_MS = 18_000; // Netlify stops scheduled functions after 30 seconds
@@ -61,15 +62,17 @@ function parseArticles(js) {
   })).sort((a, b) => b.id - a.id);
 }
 
+// Netlify rewrites links when it publishes the site, e.g. href="./games/x/index.html"
+// becomes href='/games/x/', so this has to read both.
 function parseGames(html) {
   const games = [];
   for (const [, card] of html.matchAll(/<article class="game-card">([\s\S]*?)<\/article>/g)) {
-    const slug = card.match(/class="game-link" href="(?:\.?\/)?games\/([^/"]+)\//)?.[1];
+    const slug = card.match(/<a\b[^>]*\bhref=["'](?:\.?\/)?games\/([^/"']+)/)?.[1];
     const title = plainText(card.match(/<h2>([\s\S]*?)<\/h2>/)?.[1]);
     if (!slug || !title) continue;
     games.push({
       id: slug, title, text: plainText(card.match(/<p>([\s\S]*?)<\/p>/)?.[1]),
-      image: imageUrl(card.match(/<img src="([^"]*)"/)?.[1]), url: `${SITE}/games/${slug}/`,
+      image: imageUrl(card.match(/<img\b[^>]*\bsrc=["']([^"']*)["']/)?.[1]), url: `${SITE}/games/${slug}/`,
     });
   }
   return games;
@@ -90,19 +93,20 @@ async function findNews(stateRef, state) {
   // Finding none means the page layout changed, not that everything is gone.
   if (!articles.length || !games.length) throw new Error("Couldn't find the articles or games on the site.");
 
-  const seenArticles = state?.seenArticles || [];
-  const seenGames = state?.seenGames || [];
+  const seenArticles = state ? state.seenArticles : articles.map((a) => a.id).filter((id) => id <= LAST_OLD_ARTICLE);
+  const seenGames = state ? state.seenGames : games.map((g) => g.id);
   const newArticles = articles.filter((a) => !seenArticles.includes(a.id));
   const newGames = games.filter((g) => !seenGames.includes(g.id));
-  if (!newArticles.length && !newGames.length) return null;
+  if (!state) console.log(`Newsletter: first run, noted ${seenArticles.length} articles and ${seenGames.length} games.`);
+  const anyNew = newArticles.length || newGames.length;
+  if (state && !anyNew) return null;
 
-  const issue = state ? { articles: newArticles, games: newGames, createdMs: Date.now(), cursor: "", sent: 0 } : null;
+  const issue = anyNew ? { articles: newArticles, games: newGames, createdMs: Date.now(), cursor: "", sent: 0 } : null;
   await setDoc(stateRef, {
     seenArticles: [...seenArticles, ...newArticles.map((a) => a.id)],
     seenGames: [...seenGames, ...newGames.map((g) => g.id)],
     issue,
   });
-  if (!issue) console.log(`Newsletter: first run, noted ${articles.length} articles and ${games.length} games.`);
   return issue;
 }
 
