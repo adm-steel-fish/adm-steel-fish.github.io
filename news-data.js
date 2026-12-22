@@ -6,6 +6,15 @@
 
 const NEWS_ARTICLES = [
   {
+    id: 47,
+    date: "2026-12-21",
+    tag: "Dev Update",
+    thumbnail: "https://i.ytimg.com/an_webp/LAOje_wrwXs/mqdefault_6s.webp?du=3000&sqp=CL75p9kG&rs=AOn4CLAVp1YO__Fl5RgCS8EfOXvE83PSXw",
+    title: "A Soviet City Builder? Let's serve the workers, comrade!",
+    summary: "Prototype for a Soviet-style city builder game, inspired by Sim City...",
+    content: "Mark is fascinated by Soviet-style city planning and building, and I wanted to make a game based on that. If we made this into a full game, this would be an educational project that teaches how Soviet-style city building was done.<div><br><div><iframe width=\"560\" height=\"315\" src=\"https://www.youtube.com/embed/LAOje_wrwXs\" title=\"Video Player\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture\" allowfullscreen=\"\" loading=\"lazy\"></iframe></div></div>",
+  },
+  {
     id: 46,
     date: "2026-12-19",
     tag: "Announcement",
