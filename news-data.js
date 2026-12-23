@@ -6,6 +6,15 @@
 
 const NEWS_ARTICLES = [
   {
+    id: 48,
+    date: "2026-12-23",
+    tag: "Announcement",
+    thumbnail: "https://i.ytimg.com/an_webp/2IBs8DrpX6I/mqdefault_6s.webp?du=3000&sqp=CNLqsNkG&rs=AOn4CLDNbIYK0zpI-0f8QXdy4lzQmb50dw",
+    title: "Jelly Fight! - First Look",
+    summary: "Jelly Fight! is our upcoming action game that will have many different Fights for you to partake in. Here's the first.",
+    content: "<iframe width=\"560\" height=\"315\" src=\"https://www.youtube.com/embed/2IBs8DrpX6I\" title=\"Video Player\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture\" allowfullscreen=\"\" loading=\"lazy\"></iframe>",
+  },
+  {
     id: 47,
     date: "2026-12-21",
     tag: "Dev Update",
