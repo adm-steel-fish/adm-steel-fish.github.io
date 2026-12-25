@@ -53,6 +53,44 @@ function renderComments(comments, listEl) {
   }).join('');
 }
 
+// The video id in a YouTube address, or null.
+function youtubeId(src) {
+  const m = String(src || '').match(
+    /^(?:https?:)?\/\/(?:www\.|m\.)?(?:youtube(?:-nocookie)?\.com\/(?:embed\/|shorts\/|watch\?(?:[^#]*&)?v=)|youtu\.be\/)([\w-]{11})(?![\w-])/);
+  return m ? m[1] : null;
+}
+
+// Swaps YouTube players for a button, so nothing is loaded from YouTube (and
+// it can't set cookies) until the visitor asks for the video. A <template>'s
+// contents are inert: the original players never start loading.
+function holdBackVideos(html) {
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  template.content.querySelectorAll('iframe, video').forEach(function (el) {
+    const video = youtubeId(el.getAttribute('src'));
+    if (!video) return;
+    const box = document.createElement('div');
+    box.className = 'video-consent';
+    box.innerHTML =
+      '<button type="button" class="video-consent-play" data-youtube="' + video + '">▶ Play video from YouTube</button>' +
+      '<p>Playing it connects you to YouTube (Google), which may use cookies. ' +
+      '<a href="./privacy-policy.html">Privacy Policy</a></p>';
+    el.replaceWith(box);
+  });
+  return template.innerHTML;
+}
+
+function playVideo(button) {
+  const frame = document.createElement('iframe');
+  frame.src = 'https://www.youtube-nocookie.com/embed/' + button.dataset.youtube + '?autoplay=1';
+  frame.title = 'Video Player';
+  frame.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture';
+  frame.referrerPolicy = 'strict-origin-when-cross-origin';
+  frame.allowFullscreen = true;
+  button.closest('.video-consent').replaceWith(frame);
+  frame.focus();
+}
+
 async function fetchComments(listEl) {
   listEl.innerHTML = '<p class="comments-empty">Loading comments…</p>';
   try {
@@ -84,7 +122,7 @@ if (!article) {
       '<span class="news-article-date">' + formatDate(article.date) + '</span>' +
     '</div>' +
     '<h1 class="article-title">' + article.title + '</h1>' +
-    '<div class="article-body">' + (article.content || '<p>' + article.summary + '</p>') + '</div>' +
+    '<div class="article-body">' + holdBackVideos(article.content || '<p>' + article.summary + '</p>') + '</div>' +
     '<section class="comments-section">' +
       '<h2 class="comments-heading">Comments</h2>' +
       '<div id="comments-list"></div>' +
@@ -98,6 +136,11 @@ if (!article) {
         '<button type="submit" class="comment-submit">Post Comment</button>' +
       '</form>' +
     '</section>';
+
+  container.querySelector('.article-body').addEventListener('click', function (e) {
+    const button = e.target.closest('.video-consent-play');
+    if (button) playVideo(button);
+  });
 
   const listEl = document.getElementById('comments-list');
   fetchComments(listEl);

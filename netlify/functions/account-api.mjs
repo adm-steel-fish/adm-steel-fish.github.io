@@ -93,6 +93,7 @@ import {
 } from "firebase/firestore";
 import { supporterStatus } from "../lib/supporter.mjs";
 import { findBlockedWord } from "../lib/mail-word-filter.mjs";
+import { LOGIN_TTL_MS, sessionExpired, sessionNeedsTouch, WEB_SESSION_MS } from "../lib/retention.mjs";
 import { accountNewsletter, missingConfig, setAccountNewsletter } from "../lib/newsletter.mjs";
 
 // Same public web config as news-article.js.
@@ -147,8 +148,6 @@ const GAME_NAMES = {
 const DEFAULT_GAME_NAME = "Crispy the Cat";
 
 const PROVIDERS = ["google", "discord"];
-const LOGIN_TTL_MS = 15 * 60 * 1000;
-const WEB_SESSION_MS = 60 * 24 * 60 * 60 * 1000; // website logins last 60 days
 const MAX_SAVE = 300_000; // characters; Firestore allows ~1 MB per document
 // Short code shown in the game and on the confirm page. Same alphabet as
 // friend codes, minus look-alikes.
@@ -335,7 +334,7 @@ async function authenticate(req) {
   if (token.length < 20) throw httpError("Not logged in.", 401);
   const session = await getDoc(doc(db, SESSIONS, sha256hex(token)));
   if (!session.exists()) throw httpError("Not logged in.", 401);
-  if (session.get("kind") === "web" && Date.now() - session.get("createdMs") > WEB_SESSION_MS) {
+  if (sessionExpired(session.data())) {
     await deleteDoc(session.ref);
     throw httpError("Not logged in.", 401);
   }
@@ -343,6 +342,10 @@ async function authenticate(req) {
   const ref = doc(db, ACCOUNTS, id);
   const snap = await getDoc(ref);
   if (!snap.exists()) throw httpError("Not logged in.", 401);
+  // Game logins last as long as they're used now and then; see retention.mjs.
+  if (sessionNeedsTouch(session.data())) {
+    await updateDoc(session.ref, { lastUsedMs: Date.now() }).catch((err) => console.error("Session touch failed", err));
+  }
   return { id, ref, data: snap.data(), sessionRef: session.ref, viaCookie: !header };
 }
 
