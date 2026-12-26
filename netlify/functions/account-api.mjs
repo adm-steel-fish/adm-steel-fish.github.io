@@ -73,6 +73,10 @@
 //   GET  /api/account/newsletter                  → { subscribed, email, pending_email, login_email }
 //   POST /api/account/newsletter  { subscribed, email? } → same  (email is needed without a Google login,
 //                                                   and has to be confirmed from its inbox)
+// The player's data (see netlify/lib/account-data.mjs). Website only: a game's
+// session can't do these.
+//   GET  /api/account/export                      → everything stored about the account, as a JSON file
+//   POST /api/account/delete      { confirm: "DELETE" } → { ok: true }  (can't be undone)
 // Pages the player's browser visits:
 //   GET  /api/account/{google|discord}?login=…    → redirect to Google or Discord
 //   GET  /api/account/{google|discord}/callback   → confirmation page (game) or redirect (website)
@@ -91,6 +95,7 @@ import {
   arrayUnion, collection, deleteDoc, deleteField, doc, FieldPath, getCountFromServer, getDoc, getDocs,
   getFirestore, limit, orderBy, query, runTransaction, setDoc, updateDoc, where,
 } from "firebase/firestore";
+import { deleteAccount, exportAccount } from "../lib/account-data.mjs";
 import { supporterStatus } from "../lib/supporter.mjs";
 import { findBlockedWord } from "../lib/mail-word-filter.mjs";
 import { LOGIN_TTL_MS, sessionExpired, sessionNeedsTouch, WEB_SESSION_MS } from "../lib/retention.mjs";
@@ -1022,6 +1027,32 @@ async function logout(account) {
   return json({ ok: true }, 200, account.viaCookie ? CLEAR_SESSION : []);
 }
 
+// ---- The player's data ----
+
+function websiteOnly(account) {
+  if (!account.viaCookie) throw httpError("Please do this on the account page of our website.", 403);
+}
+
+async function downloadData(account) {
+  websiteOnly(account);
+  const data = await exportAccount(db, account, Object.keys(LEADERBOARD_GAMES));
+  return new Response(JSON.stringify(data, null, 2), {
+    headers: {
+      "Content-Type": "application/json",
+      "Content-Disposition": 'attachment; filename="steel-fish-studios-data.json"',
+      "Cache-Control": "no-store",
+    },
+  });
+}
+
+async function removeAccount(req, account) {
+  websiteOnly(account);
+  const { confirm } = await readBody(req);
+  if (confirm !== "DELETE") return json({ error: "Type DELETE to confirm." }, 400);
+  await deleteAccount(db, account, Object.keys(LEADERBOARD_GAMES));
+  return json({ ok: true }, 200, CLEAR_SESSION);
+}
+
 // ---- Routing ----
 
 export default async (req, context) => {
@@ -1064,6 +1095,8 @@ export default async (req, context) => {
       "GET progress": (account) => getProgress(req, account),
       "POST progress": (account) => postProgress(req, account),
       "GET newsletter": async (account) => json(await accountNewsletter(db, account)),
+      "GET export": (account) => downloadData(account),
+      "POST delete": (account) => removeAccount(req, account),
       "POST newsletter": (account) => postNewsletter(req, account, context?.ip),
     };
     if (!routes[route]) return json({ error: "Not found." }, 404);

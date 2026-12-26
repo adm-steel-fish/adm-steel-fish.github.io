@@ -79,6 +79,24 @@
           </form>
         </div>
 
+        <h2>Your data</h2>
+        <p class="account-note">Get a copy of everything we store about your account, or delete it. See our <a href="./privacy-policy.html">Privacy Policy</a>.</p>
+        <p>
+          <button type="button" id="account-download" class="login-btn login-unlink">Download my data</button>
+          <button type="button" id="account-delete" class="login-btn login-unlink" aria-expanded="false" aria-controls="account-delete-form">Delete my account…</button>
+        </p>
+        <form id="account-delete-form" class="account-delete" hidden>
+          <p><strong>This can't be undone.</strong> It deletes your cloud saves, scores, progress, friend code and mailbox, including letters nobody has picked up yet, and unsubscribes you from our newsletter.</p>
+          <p>Saves on your own devices stay there. We keep copies of letters that were reported. Comments aren't linked to accounts, so email <a href="mailto:info@steelfishstudios.llc">info@steelfishstudios.llc</a> to have one removed.</p>
+          <label for="account-delete-confirm">Type DELETE to confirm</label>
+          <div class="newsletter-row">
+            <input id="account-delete-confirm" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false">
+            <button type="submit" class="login-btn login-danger" disabled>Delete my account forever</button>
+          </div>
+          <p><button type="button" id="account-delete-cancel" class="login-btn login-unlink">Cancel</button></p>
+        </form>
+        <p id="account-data-status" class="account-message" role="status" hidden></p>
+
         <p><button type="button" id="account-logout" class="login-btn login-unlink">Log out</button></p>
       </div>
     </section>

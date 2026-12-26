@@ -193,7 +193,7 @@ const googleEmail = (account) => cleanEmail(account.data.google?.email);
 
 // The active subscriptions belonging to an account: the one its checkbox made,
 // and its Google address if that was signed up with the form.
-async function accountSubscriptions(db, account) {
+export async function accountSubscriptions(db, account) {
   const google = googleEmail(account);
   const ids = new Set([account.data.newsletterId, google && sha256hex(google)].filter(isSubscriberId));
   const snaps = await Promise.all([...ids].map((id) => getDoc(doc(db, SUBSCRIBERS, id))));

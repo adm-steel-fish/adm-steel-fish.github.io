@@ -166,6 +166,68 @@
     });
   });
 
+  // ---- Your data ----
+
+  function showDataStatus(text, isError) {
+    var el = $('account-data-status');
+    el.textContent = text;
+    el.className = 'account-message' + (isError ? ' is-error' : '');
+    el.hidden = !text;
+  }
+
+  $('account-download').addEventListener('click', function () {
+    var btn = this;
+    btn.disabled = true;
+    showDataStatus('Collecting your data…');
+    api('GET', 'export').then(function (data) {
+      var url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'steel-fish-studios-data.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+      showDataStatus('Your data was downloaded. It can include private letters, so keep the file safe.');
+    }).catch(function (err) { showDataStatus(err.message, true); }).then(function () { btn.disabled = false; });
+  });
+
+  var deleteForm = $('account-delete-form');
+  var deleteInput = $('account-delete-confirm');
+  var deleteSubmit = deleteForm.querySelector('[type="submit"]');
+  function deleteConfirmed() { return deleteInput.value.trim().toUpperCase() === 'DELETE'; }
+
+  function toggleDelete(open) {
+    deleteForm.hidden = !open;
+    $('account-delete').setAttribute('aria-expanded', String(open));
+    deleteInput.value = '';
+    deleteSubmit.disabled = true;
+    showDataStatus('');
+    if (open) deleteInput.focus();
+  }
+
+  $('account-delete').addEventListener('click', function () { toggleDelete(deleteForm.hidden); });
+  $('account-delete-cancel').addEventListener('click', function () { toggleDelete(false); });
+  deleteInput.addEventListener('input', function () { deleteSubmit.disabled = !deleteConfirmed(); });
+
+  deleteForm.addEventListener('submit', function (event) {
+    event.preventDefault();
+    if (!deleteConfirmed()) return;
+    deleteSubmit.disabled = true;
+    showDataStatus('Deleting your account…');
+    api('POST', 'delete', { confirm: 'DELETE' }).then(function () {
+      toggleDelete(false);
+      render(null);
+      showMessage('Your account and its data were deleted.');
+      var nav = $('nav-account');
+      if (nav) nav.textContent = 'Log in';
+      window.scrollTo(0, 0);
+    }).catch(function (err) {
+      showDataStatus(err.message, true);
+      deleteSubmit.disabled = false;
+    });
+  });
+
   readResult();
   load();
 })();

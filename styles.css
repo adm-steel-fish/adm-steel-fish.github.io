@@ -928,6 +928,24 @@ nav a.nav-active {
   color: var(--gunmetal);
 }
 
+.login-danger {
+  background: #a32f22;
+  color: #fff;
+}
+
+.account-delete {
+  border: 2px solid #a32f22;
+  border-radius: 6px;
+  padding: 0 1rem;
+  margin-bottom: 1rem;
+}
+
+.account-delete label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 0.35rem;
+}
+
 .login-list {
   list-style: none;
   padding: 0;
