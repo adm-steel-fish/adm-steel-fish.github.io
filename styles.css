@@ -553,6 +553,13 @@ nav a.nav-active {
   line-height: 1.6;
 }
 
+.comment-note {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: #34474f;
+}
+
 .comment-submit {
   align-self: flex-start;
   background: var(--brass);

@@ -133,6 +133,8 @@ if (!article) {
         '<div class="comment-form-row">' +
           '<textarea id="comment-text" class="comment-textarea" placeholder="Write a comment…" maxlength="2000" rows="4"></textarea>' +
         '</div>' +
+        '<p class="comment-note">Comments are public, along with the name you enter. Please don\'t share private details. ' +
+          'See our <a href="./privacy-policy.html">Privacy Policy</a>.</p>' +
         '<button type="submit" class="comment-submit">Post Comment</button>' +
       '</form>' +
     '</section>';
